@@ -1,0 +1,9 @@
+.tab-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: white; border-top: 1px solid #eee; padding: 10px;
+    display: flex; justify-content: space-around;
+    z-index: 1000;
+}
+.tab-bar button { flex: 1; padding: 12px; border: none; background: none; font-size: 16px; }
+.tab-active { color: #10b981; border-bottom: 3px solid #10b981; }
+@media (min-width: 768px) { .tab-bar { display: none; } }
