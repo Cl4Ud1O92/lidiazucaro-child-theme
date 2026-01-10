@@ -1,116 +1,129 @@
 <?php
-get_header('webapp');
-?>
+/* 
+Template Name: Landing WebApp 
+Description: Landing LZ + Login AJAX → Dashboard Admin/Clienti
+*/
 
-<div class="landing-container text-center py-5 min-vh-100 d-flex flex-column justify-content-center" style="z-index: 100;">
-    <div class="logo-landing mb-5">
-        <?php 
-        $logo_child = get_stylesheet_directory_uri() . '/images/logo-lz.png';
-        $logo_parent = get_template_directory_uri() . '/images/logo.png';
-        if (file_exists(get_stylesheet_directory() . '/images/logo-lz.png')) : ?>
-            <img src="<?php echo $logo_child; ?>" alt="Lidia Zucaro" style="max-height: 200px;">
-        <?php elseif (file_exists(get_template_directory() . '/images/logo.png')) : ?>
-            <img src="<?php echo $logo_parent; ?>" alt="LZ Salone" style="max-height: 200px;">
-        <?php else : ?>
-            <h1 style="font-size: 8rem; color: #d4a574;">LZ</h1>
-        <?php endif; ?>
-        <p class="h5 text-muted mt-3">WebApp Salone Lidia Zucaro</p>
+get_header('webapp'); ?>
+
+<div class="dashboard-container fade-in">
+    <!-- Hero Landing -->
+    <div style="text-align: center; padding: 4rem 2rem;">
+        <h1 style="font-size: clamp(2rem, 8vw, 4rem); margin-bottom: 1rem; color: var(--text-dark);">
+            Benvenuto nel Dashboard
+        </h1>
+        <p style="font-size: 1.2rem; color: #666; margin-bottom: 3rem;">
+            Lidia Zucaro Parrucchieri - Gestione Salone
+        </p>
+        
+        <!-- Bottone Accedi Dashboard -->
+        <button id="access-dashboard" class="btn-login-landing" style="
+            background: linear-gradient(135deg, var(--primary-gold), var(--gold-dark));
+            color: white; border: none; padding: 1.5rem 3rem; 
+            border-radius: 50px; font-size: 1.3rem; font-weight: 600;
+            box-shadow: var(--shadow-gold); cursor: pointer;
+            transition: all 0.3s ease;">
+            🔐 Accedi Dashboard
+        </button>
     </div>
-    
-    <?php if (is_user_logged_in()) : 
-        $user = wp_get_current_user();
-        $roles = $user->roles;
-        if (in_array('administrator', $roles) || in_array('staff', $roles)) wp_redirect('/admin');
-        elseif (in_array('cliente', $roles)) wp_redirect('/clienti');
-        exit;
-    endif; ?>
-    
-    <!-- BOTTONCINO INVINCIBILE -->
-    <button id="btn-login-webapp" class="btn btn-primary btn-lg px-5 py-3 shadow-lg mb-4" 
-            style="font-size: 1.25rem; border-radius: 50px; z-index: 9999 !important; position: relative !important; min-height: 60px; font-weight: bold;">
-        🔐 Accedi Dashboard
-    </button>
-    <a href="<?php echo wp_lostpassword_url(); ?>" class="btn btn-link text-muted small" target="_blank">Dimenticato?</a>
 </div>
 
-<!-- OVERLAY UNICO -->
-<div id="webapp-overlay" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.9); z-index:99999; display:flex; align-items:center; justify-content:center;">
-    <div style="background:white; padding:2.5rem; border-radius:20px; max-width:420px; width:90%; box-shadow:0 25px 50px rgba(0,0,0,0.5); position:relative;">
-        <button id="webapp-close" style="position:absolute; top:1rem; right:1.5rem; background:none; border:none; font-size:2.5rem; cursor:pointer; color:#999; width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center;">×</button>
-        <h3 style="text-align:center; color:#333; margin-bottom:1.5rem;">Login WebApp</h3>
-        <form id="webapp-login">
-            <input id="webapp-user" type="text" placeholder="Username" style="width:100%; padding:12px; margin-bottom:1rem; border:2px solid #ddd; border-radius:8px; font-size:16px;" required>
-            <input id="webapp-pass" type="password" placeholder="Password" style="width:100%; padding:12px; margin-bottom:1rem; border:2px solid #ddd; border-radius:8px; font-size:16px;" required>
-            <div id="webapp-msg" style="min-height:1.5rem; margin-bottom:1rem; font-weight:500;"></div>
-            <button type="submit" style="width:100%; padding:12px; background:#10b981; color:white; border:none; border-radius:8px; font-size:16px; font-weight:bold; cursor:pointer;">Entra</button>
-        </form>
-    </div>
+<!-- Overlay Login -->
+<div id="webapp-overlay" style="display: none;">
+    <form id="webapp-login">
+        <h2 style="color: var(--primary-gold); margin-bottom: 1.5rem;">Login WebApp</h2>
+        
+        <input type="text" id="username" placeholder="Username" required autocomplete="username">
+        <input type="password" id="password" placeholder="Password" required autocomplete="current-password">
+        
+        <input type="hidden" id="webapp_nonce" value="<?php echo wp_create_nonce('webapp_login_nonce'); ?>">
+        
+        <button type="submit" id="login-btn">Accedi</button>
+        <button type="button" id="close-overlay" style="
+            background: none; border: 2px solid #ddd; color: #666;
+            padding: 0.8rem 2rem; border-radius: 50px; margin-top: 1rem;
+            cursor: pointer;">Annulla</button>
+    </form>
 </div>
 
 <script>
-// JS INLINE - NO CONFLITTI
 document.addEventListener('DOMContentLoaded', function() {
-    const btn = document.getElementById('btn-login-webapp');
     const overlay = document.getElementById('webapp-overlay');
-    const close = document.getElementById('webapp-close');
+    const accessBtn = document.getElementById('access-dashboard');
+    const closeBtn = document.getElementById('close-overlay');
     const form = document.getElementById('webapp-login');
-    const msg = document.getElementById('webapp-msg');
+    const loginBtn = document.getElementById('login-btn');
+    const loadingOverlay = document.getElementById('loading-overlay');
     
-    if (!btn || !overlay) return console.error('Elementi mancanti');
-    
-    // Apri
-    btn.onclick = (e) => {
-        e.preventDefault();
+    // Apri overlay
+    accessBtn.addEventListener('click', () => {
         overlay.style.display = 'flex';
-        document.getElementById('webapp-user').focus();
-    };
+        document.body.style.overflow = 'hidden';
+    });
     
-    // Chiudi
-    close.onclick = () => overlay.style.display = 'none';
-    overlay.onclick = (e) => { if (e.target === overlay) overlay.style.display = 'none'; };
+    // Chiudi overlay
+    closeBtn.addEventListener('click', () => {
+        overlay.style.display = 'none';
+        document.body.style.overflow = 'auto';
+    });
+    overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) {
+            overlay.style.display = 'none';
+            document.body.style.overflow = 'auto';
+        }
+    });
     
-    // Auto-fill
-    const user = localStorage.getItem('lz_user');
-    const pass = localStorage.getItem('lz_pass');
-    if (user && pass) {
-        document.getElementById('webapp-user').value = user;
-        document.getElementById('webapp-pass').value = atob(pass);
-        btn.innerHTML = '🚀 Auto-Login';
-        btn.style.background = '#10b981';
-    }
-    
-    // AJAX
-    form.onsubmit = (e) => {
+    // AJAX Login Reale (no localStorage)
+    form.addEventListener('submit', function(e) {
         e.preventDefault();
-        const username = document.getElementById('webapp-user').value;
-        const password = document.getElementById('webapp-pass').value;
         
-        localStorage.setItem('lz_user', username);
-        localStorage.setItem('lz_pass', btoa(password));
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        const nonce = document.getElementById('webapp_nonce').value;
         
-        msg.innerHTML = '⏳ Accesso...';
-        msg.style.color = '#10b981';
+        loginBtn.disabled = true;
+        loginBtn.textContent = 'Accesso...';
         
-        fetch('<?php echo admin_url('admin-ajax.php'); ?>', {
+        const formData = new FormData();
+        formData.append('action', 'webapp_ajax_login');
+        formData.append('username', username);
+        formData.append('password', password);
+        formData.append('nonce', nonce);
+        
+        fetch(ajax_object.ajaxurl, {
             method: 'POST',
-            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-            body: `action=webapp_ajax_login&username=${encodeURIComponent(username)}&password=${encodeURIComponent(password)}`
+            body: formData
         })
-        .then(r => r.json())
+        .then(response => response.json())
         .then(data => {
             if (data.success) {
-                msg.innerHTML = '✅ Redirect...';
-                setTimeout(() => location.href = data.data.redirect, 800);
+                // Show loading → redirect
+                loadingOverlay.style.display = 'flex';
+                document.body.style.overflow = 'hidden';
+                setTimeout(() => {
+                    window.location.href = data.data.redirect;
+                }, 1500);
             } else {
-                msg.innerHTML = '❌ ' + (data.data || 'Errore');
-                msg.style.color = '#ef4444';
+                alert('Errore: ' + data.data);
+                loginBtn.disabled = false;
+                loginBtn.textContent = 'Accedi';
             }
         })
-        .catch(() => {
-            msg.innerHTML = '❌ Errore rete';
-            msg.style.color = '#ef4444';
+        .catch(error => {
+            console.error('Login error:', error);
+            alert('Errore connessione');
+            loginBtn.disabled = false;
+            loginBtn.textContent = 'Accedi';
         });
-    };
+    });
+    
+    // Auto-login check (refresh page)
+    if ('<?php echo is_user_logged_in() ? "true" : "false"; ?>') {
+        const userRoles = <?php echo json_encode(wp_get_current_user()->roles); ?>;
+        const redirect = userRoles.includes('administrator') || userRoles.includes('staff') 
+            ? '/admin' : '/clienti';
+        window.location.href = redirect;
+    }
 });
 </script>
 
